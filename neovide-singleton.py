@@ -8,7 +8,7 @@ import psutil
 from nvim_remote.nvr import Nvr  # https://github.com/1995parham/nvim-remote
 from xdo import Xdo  # https://github.com/user202729/python-libxdo-ng
 
-SERVER = os.path.join(os.environ.get('XDG_RUNTIME_DIR', '/tmp'), 'nvim-neovide.sock')
+SERVER = os.path.join(os.environ.get('XDG_RUNTIME_DIR', '/tmp'), f"nvim-neovide-{os.getuid()}.sock")
 NEOVIDE_CMD = ('neovide', '--server', SERVER)
 
 
