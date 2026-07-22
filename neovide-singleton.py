@@ -34,12 +34,7 @@ def is_server_up(nvr: Nvr):
 
 def start_server_and_gui(nvr: Nvr):
     # Mimics: nvim --headless --listen "$SERVER" >/dev/null 2>&1 &
-    subprocess.Popen(
-        ('nvim', '--headless', '--listen', SERVER),
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True
-    )
+    subprocess.Popen(('nvim', '--headless', '--listen', SERVER), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     for _ in range(50):
         try:
             if is_server_up(nvr):
@@ -49,12 +44,7 @@ def start_server_and_gui(nvr: Nvr):
             break
         time.sleep(0.02)
     # Mimics: nohup "${NEOVIDE_SERVER_CMD[@]}" >/dev/null 2>&1 &
-    subprocess.Popen(
-        NEOVIDE_CMD,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True
-    )
+    subprocess.Popen(NEOVIDE_CMD, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def close_leftover_blank_tab(nvr: Nvr):
