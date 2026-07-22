@@ -115,6 +115,7 @@ def main(argv=None):
     except _AutokeyFirstRunRuntimeError:
         pass
     raise_and_open_files_as_tabs(nvr, argv, fresh_start)
+    nvr.server.close()
 
 
 if __name__ == '__main__':
