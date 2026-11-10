@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import time
+from typing import Any
 
 import psutil
 from nvim_remote.nvr import Nvr  # https://github.com/1995parham/nvim-remote
@@ -32,7 +33,7 @@ def is_server_up(nvr: Nvr):
     return False
 
 
-def start_server_and_gui(nvr: Nvr):
+def start_server(nvr: Nvr):
     # Mimics: nvim --headless --listen "$SERVER" >/dev/null 2>&1 &
     subprocess.Popen(('nvim', '--headless', '--listen', SERVER), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     for _ in range(50):
@@ -43,6 +44,9 @@ def start_server_and_gui(nvr: Nvr):
             time.sleep(0.05)  #TODO if it turns out it's not enough time
             break
         time.sleep(0.02)
+
+
+def start_gui():
     # Mimics: nohup "${NEOVIDE_SERVER_CMD[@]}" >/dev/null 2>&1 &
     subprocess.Popen(NEOVIDE_CMD, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
@@ -57,7 +61,19 @@ def close_leftover_blank_tab(nvr: Nvr):
         pass
 
 
-def raise_neovide_window():
+def raise_neovide_window(win_ids = None, xdo_inst = None):
+    if not win_ids or not xdo_inst:
+        win_ids, xdo_inst = find_neovide_win_ids()
+    for win in win_ids:
+        try:
+            # Mimics: xdotool windowactivate "$win_id"
+            xdo_inst.activate_window(win)
+        except Exception as e:
+            print(f"raise_neovide_window (win in win_ids) — {type(e).__name__}: {e}")
+            pass
+
+
+def find_neovide_win_ids() -> tuple[list[Any], Xdo]:
     pid = None
     # Mimics: pgrep -f "${NEOVIDE_SERVER_CMD[*]}"
     cmd_str = ' '.join(NEOVIDE_CMD)
@@ -84,17 +100,11 @@ def raise_neovide_window():
         except Exception as e:
             print(f"raise_neovide_window (not win_ids) — {type(e).__name__}: {e}")
             pass
-    for win in win_ids:
-        try:
-            # Mimics: xdotool windowactivate "$win_id"
-            xdo_inst.activate_window(win)
-        except Exception as e:
-            print(f"raise_neovide_window (win in win_ids) — {type(e).__name__}: {e}")
-            pass
+    return win_ids, xdo_inst
 
 
-def raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start):
-    raise_neovide_window()
+def raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, win_ids = None, xdo_inst = None):
+    raise_neovide_window(win_ids, xdo_inst)
     if not args:
         return
     if nvr.server:  # _AutokeyFirstRunRuntimeError -> no server
@@ -108,14 +118,22 @@ def main(argv=None):
     argv = argv or sys.argv[1:]
     fresh_start = False
     nvr = Nvr(SERVER)
+    win_ids = xdo_inst = None
     try:
-        if not is_server_up(nvr):
+        if is_server_up(nvr):
+            # start gui if it isn't up ('cos it was closed/detached)
+            win_ids, xdo_inst = find_neovide_win_ids()
+            if not win_ids:
+                start_gui()
+        else:
             fresh_start = True
-            start_server_and_gui(nvr)
+            start_server(nvr)
+            start_gui()
     except _AutokeyFirstRunRuntimeError:
         pass
-    raise_and_open_files_as_tabs(nvr, argv, fresh_start)
-    nvr.server.close()
+    raise_and_open_files_as_tabs(nvr, argv, fresh_start, win_ids, xdo_inst)
+    if nvr.server:
+        nvr.server.close()
 
 
 if __name__ == '__main__':
