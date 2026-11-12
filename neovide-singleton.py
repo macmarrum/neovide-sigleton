@@ -5,15 +5,15 @@ import os
 import subprocess
 import sys
 import time
-from typing import Any
+from typing import Any, Final
 
 import psutil
 from nvim_remote.nvr import Nvr  # https://github.com/1995parham/nvim-remote
 from xdo import Xdo  # https://github.com/user202729/python-libxdo-ng
 
-SERVER = os.path.join(os.environ.get('XDG_RUNTIME_DIR', '/tmp'), f"nvim-neovide-{os.getuid()}.sock")
-NVIM_CMD = ('nvim', '--headless', '--listen', SERVER)
-NEOVIDE_CMD = ('neovide', '--server', SERVER)
+SERVER: Final = os.path.join(os.environ.get('XDG_RUNTIME_DIR', '/tmp'), f"nvim-neovide-{os.getuid()}.sock")
+NVIM_CMD: Final = ('nvim', '--headless', '--listen', SERVER)
+NEOVIDE_CMD: Final = ('neovide', '--server', SERVER)
 
 
 class _AutokeyFirstRunRuntimeError(BaseException):
@@ -94,14 +94,14 @@ def find_neovide_win_ids() -> tuple[list[Any], Xdo]:
         try:
             win_ids = xdo_inst.search_windows(pid=pid)
         except Exception as e:
-            print(f"raise_neovide_window (pid) — {type(e).__name__}: {e}")
+            print(f"find_neovide_win_ids (pid) — {type(e).__name__}: {e}")
             pass
     if not win_ids:
         # Mimics: xdotool search --onlyvisible --class "neovide"
         try:
             win_ids = xdo_inst.search_windows(winclass=b'neovide', only_visible=True)
         except Exception as e:
-            print(f"raise_neovide_window (not win_ids) — {type(e).__name__}: {e}")
+            print(f"find_neovide_win_ids (not win_ids) — {type(e).__name__}: {e}")
             pass
     return win_ids, xdo_inst
 
