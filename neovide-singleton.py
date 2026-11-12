@@ -12,6 +12,7 @@ from nvim_remote.nvr import Nvr  # https://github.com/1995parham/nvim-remote
 from xdo import Xdo  # https://github.com/user202729/python-libxdo-ng
 
 SERVER = os.path.join(os.environ.get('XDG_RUNTIME_DIR', '/tmp'), f"nvim-neovide-{os.getuid()}.sock")
+NVIM_CMD = ('nvim', '--headless', '--listen', SERVER)
 NEOVIDE_CMD = ('neovide', '--server', SERVER)
 
 
@@ -37,7 +38,7 @@ def is_server_up(nvr: Nvr):
 
 def start_server(nvr: Nvr):
     # Mimics: nvim --headless --listen "$SERVER" >/dev/null 2>&1 &
-    subprocess.Popen(('nvim', '--headless', '--listen', SERVER), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    subprocess.Popen(NVIM_CMD, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     for _ in range(50):
         try:
             if is_server_up(nvr):
