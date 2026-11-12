@@ -44,7 +44,7 @@ def start_server(nvr: Nvr):
             if is_server_up(nvr):
                 break
         except _AutokeyFirstRunRuntimeError:
-            time.sleep(0.05)  #TODO if it turns out it's not enough time
+            time.sleep(0.05)  # TODO if it turns out it's not enough time
             break
         time.sleep(0.02)
 
@@ -64,7 +64,7 @@ def close_leftover_blank_tab(nvr: Nvr):
         pass
 
 
-def raise_neovide_window(win_ids = None, xdo_inst = None):
+def raise_neovide_window(win_ids=None, xdo_inst=None):
     if not win_ids or not xdo_inst:
         win_ids, xdo_inst = find_neovide_win_ids()
     for win in win_ids:
@@ -106,7 +106,7 @@ def find_neovide_win_ids() -> tuple[list[Any], Xdo]:
     return win_ids, xdo_inst
 
 
-def raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, win_ids = None, xdo_inst = None):
+def raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, win_ids=None, xdo_inst=None):
     raise_neovide_window(win_ids, xdo_inst)
     if not args:
         return
@@ -117,9 +117,23 @@ def raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, win_ids = None, xd
             close_leftover_blank_tab(nvr)
 
 
+def wait_for_gui(nvr: Nvr, timeout: float = 1.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            if nvr.server.eval('len(nvim_list_uis())') > 0:
+                return True
+        except Exception as e:
+            print(f"wait_for_gui — {type(e).__name__}: {e}")
+        time.sleep(0.02)
+    print(f"wait_for_gui timed out", file=sys.stderr)
+    return False
+
+
 def main(argv=None):
     argv = argv or sys.argv[1:]
     fresh_start = False
+    start_gui_called = False
     nvr = Nvr(SERVER)
     win_ids = xdo_inst = None
     try:
@@ -128,12 +142,16 @@ def main(argv=None):
             win_ids, xdo_inst = find_neovide_win_ids()
             if not win_ids:
                 start_gui()
+                start_gui_called = True
         else:
             fresh_start = True
             start_server(nvr)
             start_gui()
+            start_gui_called = True
     except _AutokeyFirstRunRuntimeError:
         pass
+    if start_gui_called:
+        wait_for_gui(nvr, timeout=0.5)
     raise_and_open_files_as_tabs(nvr, argv, fresh_start, win_ids, xdo_inst)
     if nvr.server:
         nvr.server.close()
