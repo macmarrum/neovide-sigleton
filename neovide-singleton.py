@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Copyright (C) 2026  macmarrum (at) outlook (dot) ie
+# SPDX-FileCopyrightText: 2026 macmarrum (at) outlook (dot) ie
 # SPDX-License-Identifier: Apache-2.0
 import os
 import subprocess
