@@ -112,7 +112,7 @@ def raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, win_ids=None, xdo_
         return
     if nvr.server:  # _AutokeyFirstRunRuntimeError -> no server
         # Mimics: nvr --nostart --servername "$SERVER" --remote-tab "${ARGS[@]}"
-        nvr.execute(args, cmd='tabedit')
+        nvr.execute(args, cmd='silent tabedit')
         if fresh_start:
             close_leftover_blank_tab(nvr)
 
