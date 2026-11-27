@@ -14,9 +14,15 @@ from nvim_remote.nvr import Nvr  # https://github.com/1995parham/nvim-remote  MI
 
 if os.environ.get('WAYLAND_DISPLAY'):
     if os.environ.get('XDG_SESSION_DESKTOP') == 'COSMIC':
-        from cosmic_ext_window_helper import Helper  # MIT
+        try:
+            from cosmic_ext_window_helper import Helper  # MIT
+        except ImportError:
+            Helper = None
 else:
-    from xdo import Xdo  # https://github.com/user202729/python-libxdo-ng  BSD-3-Clause
+    try:
+        from xdo import Xdo  # https://github.com/user202729/python-libxdo-ng  BSD-3-Clause
+    except ImportError:
+        Xdo = None
 
 SERVER: Final = os.path.join(os.environ.get('XDG_RUNTIME_DIR', '/tmp'), f"nvim-neovide-{os.getuid()}.sock")
 NVIM_CMD: Final = ('nvim', '--headless', '--listen', SERVER)
@@ -71,9 +77,10 @@ def close_leftover_blank_tab(nvr: Nvr):
         pass
 
 
-def xdo_raise_neovide_window(pid=None, win_ids=None, xdo_inst=None):
-    if not win_ids or not xdo_inst:
-        win_ids, xdo_inst = xdo_find_neovide_win_ids(pid)
+def xdo_raise_neovide_window(pid=None):
+    if not Xdo:
+        return
+    win_ids, xdo_inst = xdo_find_neovide_win_ids(pid)
     for win in win_ids:
         try:
             # Mimics: xdotool windowactivate "$win_id"
@@ -118,12 +125,12 @@ def pgrep_neovide() -> Any:
     return pid
 
 
-def raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, pid=None, win_ids=None, xdo_inst=None):
+def raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, pid=None):
     if os.environ.get('WAYLAND_DISPLAY'):
         if os.environ.get('XDG_SESSION_DESKTOP') == 'COSMIC':
             cosmic_raise_neovide_window()
     else:
-        xdo_raise_neovide_window(pid, win_ids, xdo_inst)
+        xdo_raise_neovide_window(pid)
     if not args:
         return
     if nvr.server:  # _AutokeyFirstRunRuntimeError -> no server
@@ -134,6 +141,8 @@ def raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, pid=None, win_ids=
 
 
 def cosmic_raise_neovide_window():
+    if not Helper:
+        return
     helper = Helper()
     toplevels = helper.match_toplevels('app_id="neovide" and not is_active')
     for toplevel in toplevels:
@@ -158,7 +167,7 @@ def main(argv=None):
     fresh_start = False
     start_gui_called = False
     nvr = Nvr(SERVER)
-    pid = win_ids = xdo_inst = None
+    pid = None
     try:
         if is_server_up(nvr):
             # start gui if it isn't up ('cos it was closed/detached)
@@ -175,7 +184,7 @@ def main(argv=None):
         pass
     if start_gui_called:
         wait_for_gui(nvr, timeout=0.5)
-    raise_and_open_files_as_tabs(nvr, argv, fresh_start, pid, win_ids, xdo_inst)
+    raise_and_open_files_as_tabs(nvr, argv, fresh_start, pid)
     if nvr.server:
         nvr.server.close()
 
