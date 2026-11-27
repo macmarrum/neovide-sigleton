@@ -64,9 +64,9 @@ def close_leftover_blank_tab(nvr: Nvr):
         pass
 
 
-def xdo_raise_neovide_window(win_ids=None, xdo_inst=None):
+def xdo_raise_neovide_window(pid=None, win_ids=None, xdo_inst=None):
     if not win_ids or not xdo_inst:
-        win_ids, xdo_inst = xdo_find_neovide_win_ids()
+        win_ids, xdo_inst = xdo_find_neovide_win_ids(pid)
     for win in win_ids:
         try:
             # Mimics: xdotool windowactivate "$win_id"
@@ -76,17 +76,10 @@ def xdo_raise_neovide_window(win_ids=None, xdo_inst=None):
             pass
 
 
-def xdo_find_neovide_win_ids() -> tuple[list[Any], Xdo]:
-    pid = None
-    # Mimics: pgrep -f "${NEOVIDE_SERVER_CMD[*]}"
-    cmd_str = ' '.join(NEOVIDE_CMD)
-    for proc in psutil.process_iter({'pid', 'cmdline'}):
-        try:
-            if proc.info['cmdline'] and cmd_str in ' '.join(proc.info['cmdline']):
-                pid = proc.info['pid']
-                break
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
-            continue
+def xdo_find_neovide_win_ids(pid: int | None = None) -> tuple[list[Any], Xdo]:
+    if os.environ.get('WAYLAND_DISPLAY'):
+        return [], None
+    pid = pid or pgrep_neovide()
     xdo_inst = Xdo()
     win_ids = []
     if pid:
@@ -106,8 +99,22 @@ def xdo_find_neovide_win_ids() -> tuple[list[Any], Xdo]:
     return win_ids, xdo_inst
 
 
-def xdo_raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, win_ids=None, xdo_inst=None):
-    xdo_raise_neovide_window(win_ids, xdo_inst)
+def pgrep_neovide() -> Any:
+    pid = None
+    # Mimics: pgrep -f "${NEOVIDE_SERVER_CMD[*]}"
+    cmd_str = ' '.join(NEOVIDE_CMD)
+    for proc in psutil.process_iter({'pid', 'cmdline'}):
+        try:
+            if proc.info['cmdline'] and cmd_str in ' '.join(proc.info['cmdline']):
+                pid = proc.info['pid']
+                break
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+    return pid
+
+
+def xdo_raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, pid=None, win_ids=None, xdo_inst=None):
+    xdo_raise_neovide_window(pid, win_ids, xdo_inst)
     if not args:
         return
     if nvr.server:  # _AutokeyFirstRunRuntimeError -> no server
@@ -135,12 +142,12 @@ def main(argv=None):
     fresh_start = False
     start_gui_called = False
     nvr = Nvr(SERVER)
-    win_ids = xdo_inst = None
+    pid = win_ids = xdo_inst = None
     try:
         if is_server_up(nvr):
             # start gui if it isn't up ('cos it was closed/detached)
-            win_ids, xdo_inst = xdo_find_neovide_win_ids()
-            if not win_ids:
+            pid = pgrep_neovide()
+            if not pid:
                 start_gui()
                 start_gui_called = True
         else:
@@ -152,7 +159,7 @@ def main(argv=None):
         pass
     if start_gui_called:
         wait_for_gui(nvr, timeout=0.5)
-    xdo_raise_and_open_files_as_tabs(nvr, argv, fresh_start, win_ids, xdo_inst)
+    xdo_raise_and_open_files_as_tabs(nvr, argv, fresh_start, pid, win_ids, xdo_inst)
     if nvr.server:
         nvr.server.close()
 
