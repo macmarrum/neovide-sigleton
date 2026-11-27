@@ -64,19 +64,19 @@ def close_leftover_blank_tab(nvr: Nvr):
         pass
 
 
-def raise_neovide_window(win_ids=None, xdo_inst=None):
+def xdo_raise_neovide_window(win_ids=None, xdo_inst=None):
     if not win_ids or not xdo_inst:
-        win_ids, xdo_inst = find_neovide_win_ids()
+        win_ids, xdo_inst = xdo_find_neovide_win_ids()
     for win in win_ids:
         try:
             # Mimics: xdotool windowactivate "$win_id"
             xdo_inst.activate_window(win)
         except Exception as e:
-            print(f"raise_neovide_window (win in win_ids) — {type(e).__name__}: {e}")
+            print(f"xdo_raise_neovide_window (win in win_ids) — {type(e).__name__}: {e}")
             pass
 
 
-def find_neovide_win_ids() -> tuple[list[Any], Xdo]:
+def xdo_find_neovide_win_ids() -> tuple[list[Any], Xdo]:
     pid = None
     # Mimics: pgrep -f "${NEOVIDE_SERVER_CMD[*]}"
     cmd_str = ' '.join(NEOVIDE_CMD)
@@ -94,20 +94,20 @@ def find_neovide_win_ids() -> tuple[list[Any], Xdo]:
         try:
             win_ids = xdo_inst.search_windows(pid=pid)
         except Exception as e:
-            print(f"find_neovide_win_ids (pid) — {type(e).__name__}: {e}")
+            print(f"xdo_find_neovide_win_ids (pid) — {type(e).__name__}: {e}")
             pass
     if not win_ids:
         # Mimics: xdotool search --onlyvisible --class "neovide"
         try:
             win_ids = xdo_inst.search_windows(winclass=b'neovide', only_visible=True)
         except Exception as e:
-            print(f"find_neovide_win_ids (not win_ids) — {type(e).__name__}: {e}")
+            print(f"xdo_find_neovide_win_ids (not win_ids) — {type(e).__name__}: {e}")
             pass
     return win_ids, xdo_inst
 
 
-def raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, win_ids=None, xdo_inst=None):
-    raise_neovide_window(win_ids, xdo_inst)
+def xdo_raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, win_ids=None, xdo_inst=None):
+    xdo_raise_neovide_window(win_ids, xdo_inst)
     if not args:
         return
     if nvr.server:  # _AutokeyFirstRunRuntimeError -> no server
@@ -139,7 +139,7 @@ def main(argv=None):
     try:
         if is_server_up(nvr):
             # start gui if it isn't up ('cos it was closed/detached)
-            win_ids, xdo_inst = find_neovide_win_ids()
+            win_ids, xdo_inst = xdo_find_neovide_win_ids()
             if not win_ids:
                 start_gui()
                 start_gui_called = True
@@ -152,7 +152,7 @@ def main(argv=None):
         pass
     if start_gui_called:
         wait_for_gui(nvr, timeout=0.5)
-    raise_and_open_files_as_tabs(nvr, argv, fresh_start, win_ids, xdo_inst)
+    xdo_raise_and_open_files_as_tabs(nvr, argv, fresh_start, win_ids, xdo_inst)
     if nvr.server:
         nvr.server.close()
 
