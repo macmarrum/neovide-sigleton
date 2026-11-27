@@ -1,15 +1,22 @@
 #!/usr/bin/python3
 # SPDX-FileCopyrightText: 2026 macmarrum (at) outlook (dot) ie
 # SPDX-License-Identifier: Apache-2.0
+from __future__ import annotations
+
 import os
 import subprocess
 import sys
 import time
 from typing import Any, Final
 
-import psutil
-from nvim_remote.nvr import Nvr  # https://github.com/1995parham/nvim-remote
-from xdo import Xdo  # https://github.com/user202729/python-libxdo-ng
+import psutil  # BSD-3-Clause
+from nvim_remote.nvr import Nvr  # https://github.com/1995parham/nvim-remote  MIT
+
+if os.environ.get('WAYLAND_DISPLAY'):
+    if os.environ.get('XDG_SESSION_DESKTOP') == 'COSMIC':
+        from cosmic_ext_window_helper import Helper  # MIT
+else:
+    from xdo import Xdo  # https://github.com/user202729/python-libxdo-ng  BSD-3-Clause
 
 SERVER: Final = os.path.join(os.environ.get('XDG_RUNTIME_DIR', '/tmp'), f"nvim-neovide-{os.getuid()}.sock")
 NVIM_CMD: Final = ('nvim', '--headless', '--listen', SERVER)
@@ -77,8 +84,6 @@ def xdo_raise_neovide_window(pid=None, win_ids=None, xdo_inst=None):
 
 
 def xdo_find_neovide_win_ids(pid: int | None = None) -> tuple[list[Any], Xdo]:
-    if os.environ.get('WAYLAND_DISPLAY'):
-        return [], None
     pid = pid or pgrep_neovide()
     xdo_inst = Xdo()
     win_ids = []
@@ -113,8 +118,12 @@ def pgrep_neovide() -> Any:
     return pid
 
 
-def xdo_raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, pid=None, win_ids=None, xdo_inst=None):
-    xdo_raise_neovide_window(pid, win_ids, xdo_inst)
+def raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, pid=None, win_ids=None, xdo_inst=None):
+    if os.environ.get('WAYLAND_DISPLAY'):
+        if os.environ.get('XDG_SESSION_DESKTOP') == 'COSMIC':
+            cosmic_raise_neovide_window()
+    else:
+        xdo_raise_neovide_window(pid, win_ids, xdo_inst)
     if not args:
         return
     if nvr.server:  # _AutokeyFirstRunRuntimeError -> no server
@@ -122,6 +131,13 @@ def xdo_raise_and_open_files_as_tabs(nvr: Nvr, args, fresh_start, pid=None, win_
         nvr.execute(args, cmd='silent tabedit')
         if fresh_start:
             close_leftover_blank_tab(nvr)
+
+
+def cosmic_raise_neovide_window():
+    helper = Helper()
+    toplevels = helper.match_toplevels('app_id="neovide" and not is_active')
+    for toplevel in toplevels:
+        toplevel.activate()
 
 
 def wait_for_gui(nvr: Nvr, timeout: float = 1.0) -> bool:
@@ -159,7 +175,7 @@ def main(argv=None):
         pass
     if start_gui_called:
         wait_for_gui(nvr, timeout=0.5)
-    xdo_raise_and_open_files_as_tabs(nvr, argv, fresh_start, pid, win_ids, xdo_inst)
+    raise_and_open_files_as_tabs(nvr, argv, fresh_start, pid, win_ids, xdo_inst)
     if nvr.server:
         nvr.server.close()
 
